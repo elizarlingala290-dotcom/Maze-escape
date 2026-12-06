@@ -3,7 +3,6 @@ import sys
 import pygame
 import random
 import math
-import wave
 import struct
 import os
 import tempfile
@@ -26,6 +25,12 @@ def overlay(color,alpha):
     if s is None:
         s=pygame.Surface((W,H)); s.fill(color); s.set_alpha(alpha); _overlay_cache[key]=s
     return s
+def save_wav(filename, data, rate=22050):
+    # writes a mono 16-bit WAV by hand (the web version of Python has no "wave" module)
+    pcm=b''.join(struct.pack('<h', int(max(-32768,min(32767,v)))) for v in data)
+    header=struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', 36+len(pcm), b'WAVE', b'fmt ', 16, 1, 1, rate, rate*2, 2, 16, b'data', len(pcm))
+    with open(filename,'wb') as f:
+        f.write(header+pcm)
 def create_wav(filename, freqs, duration_per_note=0.3, volume=0.3, wave_type='sine'):
     sample_rate=22050
     data=[]
@@ -44,9 +49,7 @@ def create_wav(filename, freqs, duration_per_note=0.3, volume=0.3, wave_type='si
                 if wave_type=='distorted':
                     val=math.sin(2*math.pi*freq*t)+0.3*math.sin(4*math.pi*freq*t)
                 data.append(int(volume*32767*val))
-    with wave.open(filename,'w') as wf:
-        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sample_rate)
-        wf.writeframes(b''.join(struct.pack('<h', int(max(-32768,min(32767,s)))) for s in data))
+    save_wav(filename, data, sample_rate)
 def create_gameover_wav(filename):
     sample_rate=22050
     data=[]
@@ -67,9 +70,7 @@ def create_gameover_wav(filename):
             val=math.sin(2*math.pi*freq*i/sample_rate)
             envelope=math.exp(-3*i/n)
             data.append(int(volume*32767*val*envelope))
-    with wave.open(filename,'w') as wf:
-        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sample_rate)
-        wf.writeframes(b''.join(struct.pack('<h', int(max(-32768,min(32767,s)))) for s in data))
+    save_wav(filename, data, sample_rate)
 tmpdir=tempfile.gettempdir()
 bgm_file=os.path.join(tmpdir,"bgm.wav")
 create_wav(bgm_file, [130,0,130,155,130,0,130,155, 98,0,110,130, 130,0,130,155]*2, 0.25, 0.15)
